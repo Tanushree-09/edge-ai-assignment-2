@@ -1,0 +1,56 @@
+COM speed vs baud (spp 320, valid runs)
+baud | theory B/s | measured B/s | efficiency | valid runs
+115200 | 11520 | 11,197 | 97% | 3/3
+921600 | 92160 | 85,743 | 93% | 3/3
+2000000 | 200000 | 171,032 | 86% | 3/3
+
+COM packet size (speed=0; baud 2000000): spp | mean valid B/s | valid runs
+8 | 83,542 | 3/3 | board received (of 32000): [160000, 160000, 160000]
+64 | 124,326 | 3/3 | board received (of 32000): [160000, 160000, 160000]
+320 | 170,821 | 3/3 | board received (of 32000): [160000, 160000, 160000]
+1024 | 185,431 | 3/3 | board received (of 32000): [160000, 160000, 160000]
+
+USB packet size (speed=0; baud 0): spp | mean valid B/s | valid runs
+8 | 76,272 | 2/3 | board received (of 32000): [100048, 160000, 160000]
+16 | 128,360 | 3/3 | board received (of 32000): [160000, 160000, 160000]
+32 | 138,577 | 2/3 | board received (of 32000): [160000, 154496, 160000]
+48 | 173,165 | 3/3 | board received (of 32000): [160000, 160000, 160000]
+64 | 156,797 | 3/3 | board received (of 32000): [160000, 160000, 160000]
+128 | LOSS | 0/3 | board received (of 32000): [57984, 55424, 52096]
+320 | LOSS | 0/3 | board received (of 32000): [26240, 26240, 26880]
+1024 | LOSS | 0/3 | board received (of 32000): [21504, 21504, 22528]
+
+USB baud independence (spp 32): baud | mean valid B/s | valid runs
+9600 | 157,652 | 3/3
+115200 | 155,889 | 2/3
+2000000 | 153,561 | 3/3
+
+Real-time at speed=1 (True = zero loss AND time <= 1.05 x audio)
+COM@115200 | 16000 Hz f32 | False | 28.01 s for 5.0 s
+COM@115200 | 16000 Hz i16 | False | 14.19 s for 5.0 s
+COM@115200 | 16000 Hz i8 | False | 7.3 s for 5.0 s
+COM@115200 | 8000 Hz i16 | False | 7.19 s for 5.0 s
+COM@115200 | 8000 Hz i8 | True | 5.11 s for 5.0 s
+COM@921600 | 16000 Hz f32 | True | 5.17 s for 5.0 s
+COM@921600 | 16000 Hz i16 | True | 5.08 s for 5.0 s
+COM@921600 | 16000 Hz i8 | True | 5.05 s for 5.0 s
+COM@921600 | 8000 Hz i16 | True | 5.06 s for 5.0 s
+COM@921600 | 8000 Hz i8 | True | 5.05 s for 5.0 s
+COM@2000000 | 16000 Hz f32 | True | 5.05 s for 5.0 s
+COM@2000000 | 16000 Hz i16 | True | 5.06 s for 5.0 s
+COM@2000000 | 16000 Hz i8 | True | 5.05 s for 5.0 s
+COM@2000000 | 8000 Hz i16 | True | 5.05 s for 5.0 s
+COM@2000000 | 8000 Hz i8 | True | 5.05 s for 5.0 s
+USB | 16000 Hz f32 | True | 5.07 s for 5.0 s
+USB | 16000 Hz i16 | True | 5.05 s for 5.0 s
+USB | 16000 Hz i8 | True | 5.05 s for 5.0 s
+USB | 8000 Hz i16 | True | 5.05 s for 5.0 s
+USB | 8000 Hz i8 | True | 5.05 s for 5.0 s
+
+Features check
+stream keys: ['audio_seconds', 'bad_crc_back', 'board', 'bytes_sent', 'compute_us', 'expected_features', 'features', 'first_sample', 'frame_numbers', 'lag_s', 'lost_features', 'packets_sent', 'ready', 'send_seconds']
+features shape (8, 40) dtype float32; expected 149, lost 141
+compute_us mean 1863857 max 1911852
+lag_s max 14.80
+bytes per feature frame 181 (the board always sends float32)
+bytes per second sent back at 50 frames/s: 9050 B/s

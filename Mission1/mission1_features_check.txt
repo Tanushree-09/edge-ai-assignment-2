@@ -1,0 +1,6 @@
+stream keys: ['audio_seconds', 'bad_crc_back', 'board', 'bytes_sent', 'compute_us', 'expected_features', 'features', 'first_sample', 'frame_numbers', 'lag_s', 'lost_features', 'packets_sent', 'ready', 'send_seconds']
+features shape (8, 40) dtype float32; expected 149, lost 141
+compute_us mean 1863857 max 1911852
+lag_s max 14.80
+bytes per feature frame 181 (the board always sends float32)
+bytes per second sent back at 50 frames/s: 9050 B/s
