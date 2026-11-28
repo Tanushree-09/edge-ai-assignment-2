@@ -1,0 +1,20 @@
+Arduino IDE Tools settings used for doorbell_board_starter.ino  (team 7)
+Board package: esp32 by Espressif Systems 3.3.8
+
+Board ................. ESP32S3 Dev Module
+USB CDC On Boot ....... Enabled
+Flash Size ............ 16MB (128Mb)
+Partition Scheme ...... 16M Flash (3MB APP/9.9MB FATFS)
+PSRAM ................. OPI PSRAM
+Everything else ....... default (CPU 240 MHz, USB Mode: Hardware CDC and JTAG, Upload Mode: UART0 / Hardware CDC)
+
+Why: the module is an N16R8 = 16 MB flash + 8 MB octal (OPI) PSRAM.
+ - PSRAM must be OPI, otherwise STREAM store=psram replies "ERR no psram".
+ - Flash Size 16MB + the 3MB APP / 9.9MB FATFS scheme give a 10,235,904-byte file system,
+   enough for the 4,608,000-byte recording (the default 4 MB layout is not).
+
+Check after uploading:  python board_link.py --port <PORT> info
+  psram_size 8,388,608   flash_chip 16,777,216   fs_total 10,235,904
+
+Command-line equivalent:
+  arduino-cli compile -b esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=16M,PartitionScheme=app3M_fat9M_16MB,PSRAM=opi doorbell_board_starter
