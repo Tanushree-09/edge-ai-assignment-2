@@ -1,0 +1,14 @@
+{
+  "team": 7,
+  "fs": 16000,
+  "fmt": "i16",
+  "scale": 1.0,
+  "antialias": true,
+  "samples": 2304000,
+  "bytes": 4608000,
+  "crc": "2fc66214",
+  "saved_us": 35857862,
+  "fs_total": 10235904,
+  "fs_used": 4608000,
+  "when": "2026-11-28 20:08:18"
+}

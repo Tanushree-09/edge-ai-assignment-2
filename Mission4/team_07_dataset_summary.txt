@@ -1,0 +1,6 @@
+run: full.npz  (2026-11-28 20:44:23, port COM14, speed 1.0, skip [])
+frames received from the board: 7,199 (expected 7,199)
+straddling two clips (dropped):  143
+kept and labelled:               7,056
+frames per clip: min 49, max 49 (a whole clip gives 49)
+frames per class: on 1176, off 1176, stop 1176, go 1176, _unknown 1176, _silence 1176

@@ -133,7 +133,8 @@ class Board:
     def stream(self, payload: bytes, fs: int, fmt: str = "i16", scale: float = 1.0,
                win: int = 480, hop: int = 320, nfft: int = 512, mels: int = 40, mfcc: int = 0,
                feat: bool = True, store: str = "none", max_bytes: int = 0,
-               speed: float = 1.0, samples_per_packet: int = 320, skip: tuple = ()) -> dict:
+               speed: float = 1.0, samples_per_packet: int = 320, skip: tuple = (),
+               wait: float = 10.0) -> dict:
         """Stream packed samples to the board and collect the features it sends back.
 
         payload            your samples, already quantised and packed in format `fmt`
@@ -142,6 +143,9 @@ class Board:
         samples_per_packet how many samples go in each frame (at most 4096 bytes per frame)
         store              'none', 'sram' or 'psram'; max_bytes = how much room to ask for
         skip               frame numbers to deliberately NOT send (to test your loss accounting)
+        wait               [team 7 addition] extra seconds to wait for the board's summary after
+                           sending (was fixed at 10 s); raise it when the board computes slower
+                           than real time, e.g. the starter features.h
         """
         bps = _FMT_BYTES[fmt]
         if len(payload) % bps:
@@ -211,7 +215,7 @@ class Board:
             seq += 1
         self.ser.write(frame(b"E", seq, b""))
         t_sent = time.perf_counter() - t0
-        th.join(timeout=10 + n_samples / fs)
+        th.join(timeout=wait + n_samples / fs)
         stop.set()
 
         expected = 0 if n_samples < win or not feat else 1 + (n_samples - win) // hop

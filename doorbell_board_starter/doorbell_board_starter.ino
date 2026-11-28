@@ -103,6 +103,7 @@ struct Stats {
   uint32_t framesOk, badCrc, badLen, seqGaps, dup;
   uint32_t samples, storeFull, featSent;
   uint32_t maxUs, uartOverflow;
+  uint32_t filled;            // Mission 4: samples zero-filled for lost packets
   uint64_t sumUs;
   uint32_t t0, tLast;
   int32_t lastSeq;
@@ -116,6 +117,10 @@ static char fmtName[4] = "i16";
 static bool featOn = true;
 
 static volatile uint32_t uartErrors = 0;
+
+// Mission 4: lost-packet handling (see bridgeGap)
+static uint32_t nextStart = 0;   // global index of the sample the next feature frame must start at
+static uint16_t lastLen = 0;     // payload bytes of the last good data packet
 
 // ----------------------------------------------------------------
 // Binary frame transmission
@@ -171,6 +176,12 @@ static void pushSamples(Stream &s, const uint8_t *p, size_t nbytes) {
       continue;
     }
 
+    // Mission 4: after a lost packet, wait for the next hop boundary before
+    // starting a new window, so frame k always starts at sample k*hop.
+    if (fcount == 0 && st.samples + i < nextStart) {
+      continue;
+    }
+
     fbuf[fcount++] = x;
 
     if (fcount == feat.c.win) {
@@ -214,6 +225,41 @@ static void pushSamples(Stream &s, const uint8_t *p, size_t nbytes) {
 }
 
 // ----------------------------------------------------------------
+// Mission 4: a lost packet must not shift the labels of everything after it
+// ----------------------------------------------------------------
+// Called when `missing` data packets (each `pktBytes` long) never arrived.
+// Without this, st.samples only counts samples that ARRIVED, so every later
+// first_sample is too small by the lost amount and every label after the gap
+// lands on the wrong audio. Here we:
+//   1. advance st.samples by the missing samples -> first_sample stays true
+//   2. write zeros into the store for them        -> recording stays aligned
+//   3. drop the half-filled window (fcount = 0)   -> no frame mixes both sides of the hole
+//   4. restart at the next multiple of hop         -> frame k still starts at k*hop
+static void bridgeGap(uint32_t missing, uint32_t pktBytes) {
+  uint32_t nbytes = missing * pktBytes;
+  uint32_t nsamp = nbytes / fmtBytes;
+
+  if (storeBuf) {
+    size_t room = storeCap - storeLen;
+    size_t k = nbytes < room ? nbytes : room;
+    memset(storeBuf + storeLen, 0, k);
+    storeLen += k;
+    if (k < nbytes) {
+      st.storeFull++;
+    }
+  }
+
+  st.samples += nsamp;
+  st.filled += nsamp;
+
+  if (featOn) {
+    fcount = 0;
+    uint32_t hop = feat.c.hop;
+    nextStart = ((st.samples + hop - 1) / hop) * hop;
+  }
+}
+
+// ----------------------------------------------------------------
 // Finish streaming session
 // ----------------------------------------------------------------
 
@@ -225,7 +271,7 @@ static void finishStream(Stream &s, const char *why) {
   int n = snprintf(
     txt,
     sizeof(txt),
-    "why=%s frames_ok=%u bad_crc=%u bad_len=%u seq_gaps=%u dup=%u samples=%u stored=%u where=%s store_full=%u features=%u max_us=%u avg_us=%u uart_errors=%u ms=%u",
+    "why=%s frames_ok=%u bad_crc=%u bad_len=%u seq_gaps=%u dup=%u samples=%u stored=%u where=%s store_full=%u features=%u max_us=%u avg_us=%u uart_errors=%u ms=%u filled=%u",
     why,
     st.framesOk,
     st.badCrc,
@@ -240,7 +286,8 @@ static void finishStream(Stream &s, const char *why) {
     st.maxUs,
     st.featSent ? (unsigned)(st.sumUs / st.featSent) : 0,
     (unsigned)uartErrors,
-    secs_ms
+    secs_ms,
+    st.filled
   );
 
   sendFrame(s, 'S', 0, (const uint8_t *)txt, n);
@@ -423,6 +470,8 @@ static void runStream(Stream &s, const char *line) {
 
   st.lastSeq = -1;
   uartErrors = 0;
+  nextStart = 0;
+  lastLen = 0;
 
   s.printf(
     "READY fs=%d fmt=%s win=%d hop=%d nfft=%d out=%d feat=%d store=%s cap=%u\n",
@@ -534,8 +583,12 @@ static void runStream(Stream &s, const char *line) {
       continue;
     }
 
-    if (st.lastSeq >= 0 && (int32_t)seq != st.lastSeq + 1) {
-      st.seqGaps += seq - st.lastSeq - 1;
+    // packets between the last good one and this one never arrived
+    // (lastSeq starts at -1, so a lost packet 0 is counted too)
+    uint32_t missing = (uint32_t)((int32_t)seq - st.lastSeq - 1);
+
+    if (missing) {
+      st.seqGaps += missing;
     }
 
     st.lastSeq = seq;
@@ -550,6 +603,14 @@ static void runStream(Stream &s, const char *line) {
     if (type != 'D') {
       continue;
     }
+
+    // Mission 4: account for lost packets BEFORE this packet's samples.
+    // Lost packets are assumed to be the same size as the last good one
+    // (all packets but the final one are full size).
+    if (missing) {
+      bridgeGap(missing, lastLen ? lastLen : len);
+    }
+    lastLen = len;
 
     if (storeBuf) {
       size_t room = storeCap - storeLen;
@@ -905,8 +966,9 @@ void setup() {
   );
 #endif
 
-  // Mount the existing FATFS partition.
-  // false = do NOT automatically format if mounting fails.
+  // Mount the FATFS partition.
+  // true = format it if mounting fails (only happens on a blank/corrupt partition;
+  // a good partition with our saved recording mounts normally and is NOT wiped).
   fsOk = FFat.begin(true);
 
   if (fsOk) {

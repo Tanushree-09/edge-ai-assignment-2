@@ -1,0 +1,33 @@
+=== 1. Aliasing (silence clip 120) ===
+48 kHz: mains hum at 100 Hz (-1.0 dB), regulator whine at 6351 Hz (11.6 dB)
+Whine is above the 8 kHz Nyquist limit (4000 Hz), so it must alias.
+Prediction: |6351 - round(6351/8000)*8000| = 1649 Hz
+8 kHz, no filter: strongest peak above 500 Hz is at 1649 Hz (3.9 dB)  -> matches the prediction
+8 kHz, with filter: level at 1649 Hz is -60.8 dB, vs 3.9 dB without -> filter removes 64.6 dB
+Why the filter must come first: after sampling, the alias at 1649 Hz is a genuine in-band frequency; no later filter can tell it from real sound at 1649 Hz.
+
+=== 2. SQNR in dB, 16 kHz antialias=True, mean over the 24 clips of each class ===
+setting               on       off      stop        go  _unknown  _silence
+i16 S=1.0           78.7      77.5      77.8      78.1      78.7      72.0
+i8 S=1.0            30.5      29.3      29.5      29.8      30.5      23.8
+i8 S=0.5            31.5      31.0      31.9      31.1      31.9      29.8
+i8 S=0.25           14.4      14.1      14.5      14.3      14.8      35.8
+i8 S=0.1             6.0       6.1       6.1       6.0       6.1      43.8
+
+Single clips (first clip of the class), as in the brief: word = 'on' clip 0, silence = clip 120
+  i16 S=1.0    word   80.0 dB   silence   72.0 dB
+  i8 S=1.0    word   31.8 dB   silence   23.7 dB
+  i8 S=0.5    word   34.6 dB   silence   29.8 dB
+  i8 S=0.25   word   13.3 dB   silence   35.8 dB
+  i8 S=0.1    word    5.1 dB   silence   43.8 dB
+
+Fraction of samples clipped (|x| > S), mean per class:
+setting               on       off      stop        go  _unknown  _silence
+i16 S=1.0          0.00%     0.00%     0.00%     0.00%     0.00%     0.00%
+i8 S=1.0           0.00%     0.00%     0.00%     0.00%     0.00%     0.00%
+i8 S=0.5           0.15%     0.13%     0.12%     0.17%     0.13%     0.00%
+i8 S=0.25          2.39%     1.76%     1.73%     1.93%     2.34%     0.00%
+i8 S=0.1          10.55%     6.55%     7.35%     8.04%    10.14%     0.00%
+
+Loudest sample per class (max |x| over 24 clips): on 0.733, off 0.746, stop 0.725, go 0.719, _unknown 0.684, _silence 0.076
+Reading: smaller S gives finer steps (higher SQNR) only while nothing clips. Silence never exceeds ~0.1, so it keeps gaining; words clip once S drops below their peak, and the clipping error dominates.
